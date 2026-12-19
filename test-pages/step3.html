@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Page 3 (Step 3/3): Reload-Based Stepper</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
+      .field { margin-bottom: 1rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+      button { background: #16a34a; color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <h1>Reload-Based Stepper — Step 3 of 3 (Final)</h1>
+    <form id="final-form">
+      <div class="field">
+        <label for="ctc">Expected Salary</label>
+        <input id="ctc" name="expectedSalary" />
+      </div>
+      <div class="field">
+        <label for="np">Notice Period (days)</label>
+        <input id="np" name="noticePeriod" />
+      </div>
+      <button type="submit">Submit Application</button>
+    </form>
+    <script>
+      document.getElementById('final-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        alert('Submitted (test)');
+      });
+    </script>
+  </body>
+</html>

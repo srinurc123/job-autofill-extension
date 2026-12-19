@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Page 2: 4-Step SPA Stepper Form</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
+      .progress { font-size: 0.875rem; font-weight: 600; color: #2563eb; margin-bottom: 1rem; }
+      .field { margin-bottom: 0.9rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input, select, textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+      .actions { display: flex; justify-content: space-between; margin-top: 1.25rem; }
+      button { padding: 0.55rem 1.1rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 500; }
+      button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+      button.submit-btn { background: #16a34a; color: #fff; border-color: #16a34a; }
+    </style>
+  </head>
+  <body>
+    <h1>4-Step SPA Application</h1>
+    <div class="progress" id="progress">Step 1 of 4</div>
+    <div id="step-container"></div>
+
+    <script>
+      let step = 1;
+      const formData = {};
+      const container = document.getElementById('step-container');
+      const progress = document.getElementById('progress');
+
+      function saveCurrentInputs() {
+        container.querySelectorAll('input, select, textarea').forEach((el) => {
+          formData[el.name || el.id] = el.value;
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function render() {
+        progress.textContent = `Step ${step} of 4`;
+        if (step === 1) {
+          container.innerHTML = `
+            <div class="field"><label for="s1-fn">First Name *</label><input id="s1-fn" name="firstName" required value="${escapeHtml(formData.firstName)}" /></div>
+            <div class="field"><label for="s1-ln">Last Name *</label><input id="s1-ln" name="lastName" required value="${escapeHtml(formData.lastName)}" /></div>
+            <div class="field"><label for="s1-em">Email *</label><input id="s1-em" name="email" type="email" required value="${escapeHtml(formData.email)}" /></div>
+            <div class="actions"><span></span><button type="button" class="primary" id="btn-next">Next</button></div>
+          `;
+        } else if (step === 2) {
+          container.innerHTML = `
+            <div class="field"><label for="s2-co">Company Name</label><input id="s2-co" name="company" value="${escapeHtml(formData.company)}" /></div>
+            <div class="field"><label for="s2-ti">Job Title</label><input id="s2-ti" name="title" value="${escapeHtml(formData.title)}" /></div>
+            <div class="field"><label for="s2-li">LinkedIn URL</label><input id="s2-li" name="linkedin" type="url" value="${escapeHtml(formData.linkedin)}" /></div>
+            <div class="actions"><button type="button" id="btn-back">Back</button><button type="button" class="primary" id="btn-next">Save & Continue</button></div>
+          `;
+        } else if (step === 3) {
+          container.innerHTML = `
+            <div class="field"><label for="s3-ctc">Expected CTC</label><input id="s3-ctc" name="expectedCtc" value="${escapeHtml(formData.expectedCtc)}" /></div>
+            <div class="field"><label for="s3-np">Notice Period (days)</label><input id="s3-np" name="noticePeriod" value="${escapeHtml(formData.noticePeriod)}" /></div>
+            <div class="field"><label for="s3-why">Why do you want to join us?</label><textarea id="s3-why" name="whyJoin" rows="3">${escapeHtml(formData.whyJoin)}</textarea></div>
+            <div class="actions"><button type="button" id="btn-back">Back</button><button type="button" class="primary" id="btn-next">Continue</button></div>
+          `;
+        } else {
+          container.innerHTML = `
+            <p><strong>Review your details before submitting:</strong></p>
+            <pre style="background:#f8fafc;padding:0.75rem;border-radius:6px;font-size:0.8rem;">${escapeHtml(JSON.stringify(formData, null, 2))}</pre>
+            <div class="actions"><button type="button" id="btn-back">Back</button><button type="submit" class="submit-btn" id="btn-submit">Submit Application</button></div>
+          `;
+        }
+
+        const nextBtn = document.getElementById('btn-next');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', () => {
+            saveCurrentInputs();
+            step += 1;
+            render();
+          });
+        }
+        const backBtn = document.getElementById('btn-back');
+        if (backBtn) {
+          backBtn.addEventListener('click', () => {
+            saveCurrentInputs();
+            step -= 1;
+            render();
+          });
+        }
+        const submitBtn = document.getElementById('btn-submit');
+        if (submitBtn) {
+          submitBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            alert('Submitted (test)');
+          });
+        }
+      }
+
+      render();
+    </script>
+  </body>
+</html>

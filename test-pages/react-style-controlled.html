@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Page 4: Controlled Inputs & Conditional Fields</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
+      .field { margin-bottom: 1rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input[type="text"], input[type="email"], select { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+      .state-box { background: #f1f5f9; border-radius: 6px; padding: 0.75rem; font-family: monospace; font-size: 0.8rem; margin-top: 1rem; }
+      .hidden { display: none; }
+      button[type="submit"] { background: #2563eb; color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <h1>React-Style Controlled Inputs & Conditional Field</h1>
+    <p>Inputs below only update internal state via <code>input</code> / <code>change</code> events (ignoring direct <code>.value = ...</code> without events).</p>
+
+    <form id="controlled-form">
+      <div class="field">
+        <label for="cFirst">First Name</label>
+        <input id="cFirst" type="text" />
+      </div>
+      <div class="field">
+        <label for="cEmail">Email</label>
+        <input id="cEmail" type="email" />
+      </div>
+      <div class="field">
+        <label for="cRelocate">Are you willing to relocate?</label>
+        <select id="cRelocate">
+          <option value="">Select...</option>
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div id="conditional-city" class="field hidden">
+        <label for="cCity">Preferred City</label>
+        <input id="cCity" type="text" />
+      </div>
+      <button type="submit">Submit Application</button>
+    </form>
+
+    <div class="state-box" id="state-box">State: {}</div>
+
+    <script>
+      const state = { firstName: '', email: '', relocate: '', city: '' };
+      const box = document.getElementById('state-box');
+      const condDiv = document.getElementById('conditional-city');
+
+      function renderState() {
+        box.textContent = 'State: ' + JSON.stringify(state);
+      }
+
+      document.getElementById('cFirst').addEventListener('input', (e) => {
+        state.firstName = e.target.value;
+        renderState();
+      });
+      document.getElementById('cEmail').addEventListener('input', (e) => {
+        state.email = e.target.value;
+        renderState();
+      });
+      document.getElementById('cRelocate').addEventListener('change', (e) => {
+        state.relocate = e.target.value;
+        if (e.target.value === 'Yes') {
+          condDiv.classList.remove('hidden');
+        } else {
+          condDiv.classList.add('hidden');
+        }
+        renderState();
+      });
+      document.getElementById('cCity').addEventListener('input', (e) => {
+        state.city = e.target.value;
+        renderState();
+      });
+      document.getElementById('controlled-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        alert('Submitted (test): ' + JSON.stringify(state));
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Page 1: Single-Step Job Application</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
+      h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+      .subtitle { color: #64748b; font-size: 0.9rem; margin-bottom: 1.5rem; }
+      fieldset { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+      legend { font-weight: 600; padding: 0 0.5rem; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.75rem; }
+      .field { margin-bottom: 0.75rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input[type="text"], input[type="email"], input[type="tel"], input[type="url"],
+      input[type="number"], input[type="date"], input[type="password"], select, textarea {
+        width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; font-size: 0.9rem;
+      }
+      .inline-options label { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; font-weight: 400; }
+      .honeypot-offscreen { position: absolute; left: -9999px; }
+      .honeypot-hidden { opacity: 0; width: 1px; height: 1px; }
+      button[type="submit"] { background: #2563eb; color: #fff; border: none; padding: 0.65rem 1.25rem; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <h1>Senior Software Engineer — Application</h1>
+    <p class="subtitle">Test Page 1: Single-step form with all field types, hidden/honeypot fields, and a password field.</p>
+
+    <form id="app-form">
+      <fieldset>
+        <legend>Personal Details</legend>
+        <div class="row">
+          <div class="field">
+            <label for="firstName">First Name *</label>
+            <input id="firstName" name="firstName" type="text" required autocomplete="given-name" />
+          </div>
+          <div class="field">
+            <label for="lastName">Last Name *</label>
+            <input id="lastName" name="lastName" type="text" required autocomplete="family-name" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="email">Email Address *</label>
+            <input id="email" name="email" type="email" required autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="phone">Phone Number *</label>
+            <input id="phone" name="phone" type="tel" placeholder="+1 555-0100" required autocomplete="tel" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" />
+          </div>
+          <div class="field">
+            <label for="country">Country</label>
+            <select id="country" name="country">
+              <option value="">Select...</option>
+              <option value="US">United States</option>
+              <option value="IN">India (+91)</option>
+              <option value="UK">United Kingdom</option>
+              <option value="CA">Canada</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="dob">Date of Birth</label>
+          <input id="dob" name="dob" type="date" />
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Links & Resume</legend>
+        <div class="row">
+          <div class="field">
+            <label for="linkedin">LinkedIn URL</label>
+            <input id="linkedin" name="linkedin" type="url" placeholder="https://linkedin.com/in/..." />
+          </div>
+          <div class="field">
+            <label for="github">GitHub URL</label>
+            <input id="github" name="github" type="url" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="resume">Upload Resume / CV *</label>
+          <input id="resume" name="resume" type="file" accept=".pdf,.doc,.docx" required />
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Work Experience & Compensation</legend>
+        <div class="row">
+          <div class="field">
+            <label for="companyName">Name</label>
+            <input id="companyName" name="company" type="text" />
+          </div>
+          <div class="field">
+            <label for="jobTitle">Current Job Title</label>
+            <input id="jobTitle" name="title" type="text" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="totalExp">Total Years of Experience</label>
+            <input id="totalExp" name="totalExp" type="number" />
+          </div>
+          <div class="field">
+            <label for="notice">Notice Period (days)</label>
+            <input id="notice" name="noticePeriod" type="number" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="currentCtc">Current CTC</label>
+            <input id="currentCtc" name="currentCtc" type="text" />
+          </div>
+          <div class="field">
+            <label for="expectedCtc">Expected CTC</label>
+            <input id="expectedCtc" name="expectedCtc" type="text" />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Screening Questions</legend>
+        <div class="field inline-options">
+          <label>Do you require visa sponsorship?</label>
+          <label><input type="radio" name="sponsorship" value="Yes" /> Yes</label>
+          <label><input type="radio" name="sponsorship" value="No" /> No</label>
+        </div>
+        <div class="field inline-options">
+          <label>Are you willing to relocate?</label>
+          <label><input type="radio" name="relocate" value="Yes" /> Yes</label>
+          <label><input type="radio" name="relocate" value="No" /> No</label>
+        </div>
+        <div class="field">
+          <label for="whyWork">Why do you want to work at Acme Corp? *</label>
+          <textarea id="whyWork" name="whyWork" rows="3" required></textarea>
+        </div>
+        <div class="field">
+          <label for="coverLetter">Cover Letter</label>
+          <textarea id="coverLetter" name="coverLetter" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" name="terms" /> I agree to the Terms and Conditions</label>
+          <label><input type="checkbox" name="marketing" /> Subscribe to marketing newsletter</label>
+        </div>
+      </fieldset>
+
+      <!-- Security & Honeypot tests (must all be skipped) -->
+      <div class="field">
+        <label for="acctPass">Create Account Password (must be skipped)</label>
+        <input id="acctPass" name="password" type="password" />
+      </div>
+      <input type="hidden" name="csrf_token" value="abc123" />
+      <input type="text" name="website_url_hp" class="honeypot-offscreen" tabindex="-1" aria-label="Leave blank" />
+      <input type="text" name="bot_trap" class="honeypot-hidden" tabindex="-1" />
+      <div style="display: none;">
+        <label for="hiddenEmail">Hidden Email</label>
+        <input id="hiddenEmail" type="email" />
+      </div>
+
+      <button type="submit">Submit Application</button>
+    </form>
+
+    <script>
+      document.getElementById('app-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        alert('Submitted (test) — this should ONLY happen when YOU click Submit.');
+      });
+    </script>
+  </body>
+</html>

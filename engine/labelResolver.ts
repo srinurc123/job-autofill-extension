@@ -78,11 +78,18 @@ function cleanText(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function escapeCssId(id: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(id);
+  }
+  return id.replace(/([^\w-])/g, '\\$1');
+}
+
 function getLabelForElement(el: HTMLElement, root: Document | ShadowRoot): string {
   const id = el.getAttribute('id');
   if (id) {
     try {
-      const escaped = CSS.escape(id);
+      const escaped = escapeCssId(id);
       const label = root.querySelector(`label[for="${escaped}"]`);
       if (label) {
         const txt = cleanText(label.textContent);
@@ -116,7 +123,7 @@ function getAriaLabelledBy(
     .split(/\s+/)
     .map((id) => {
       try {
-        const target = root.getElementById(id) ?? root.querySelector(`#${CSS.escape(id)}`);
+        const target = root.getElementById(id) ?? root.querySelector(`#${escapeCssId(id)}`);
         return cleanText(target?.textContent);
       } catch {
         return '';

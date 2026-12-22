@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const PersonalSchema = z.object({
   firstName: z.string().default(''),
@@ -86,6 +86,87 @@ export const ConsentSchema = z.object({
   agreeToPrivacy: z.boolean().default(false),
 });
 
+export const AnswerTemplateSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1, 'Title is required'),
+  triggers: z.array(z.string()).default([]),
+  body: z.string().default(''),
+  enabled: z.boolean().default(true),
+});
+
+export const DEFAULT_ANSWER_TEMPLATES: Array<z.infer<typeof AnswerTemplateSchema>> = [
+  {
+    id: 'tpl-about-yourself',
+    title: 'Tell us about yourself',
+    triggers: ['tell us about yourself', 'introduce yourself', 'about yourself', 'brief bio', 'describe yourself'],
+    body: 'I am {fullName}, a {currentTitle} with {totalYearsExperience} years of experience. My core skills include {topSkills}. {summary}',
+    enabled: true,
+  },
+  {
+    id: 'tpl-why-company',
+    title: 'Why this company / role',
+    triggers: ['why do you want to work here', 'why do you want to join', 'why this company', 'why this role', 'what excites you about'],
+    body: 'I am excited about the {role} opportunity at {company}. With my background as a {currentTitle} at {currentCompany} and experience in {topSkills}, I look forward to contributing to your team.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-good-fit',
+    title: 'Why are you a good fit',
+    triggers: ['why are you a good fit', 'why should we hire you', 'what makes you a strong candidate', 'relevant experience'],
+    body: 'I bring {totalYearsExperience} years of hands-on experience as a {currentTitle}, working extensively with {topSkills}. My background at {currentCompany} aligns well with the responsibilities of {role}.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-strength',
+    title: 'Greatest strength',
+    triggers: ['greatest strength', 'biggest strength', 'key strengths', 'what are your strengths'],
+    body: 'My greatest strength is delivering reliable solutions using {topSkills} while collaborating effectively across engineering and product teams.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-weakness',
+    title: 'Greatest weakness',
+    triggers: ['greatest weakness', 'biggest weakness', 'area of improvement', 'areas for improvement'],
+    body: 'I sometimes spend extra time polishing edge cases before sharing early drafts, so I set clear milestones and seek feedback early.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-notice',
+    title: 'Notice period explanation',
+    triggers: ['notice period details', 'availability and notice', 'when can you start', 'describe your notice period'],
+    body: 'My current notice period is {noticePeriod}. I am happy to coordinate a smooth transition so I can join {company} promptly.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-salary',
+    title: 'Salary expectation explanation',
+    triggers: ['salary expectation details', 'compensation expectations', 'expected compensation details'],
+    body: 'Based on my {totalYearsExperience} years of experience in {topSkills}, my expected compensation is around {expectedSalary}. I am open to discussing the overall package.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-relocation',
+    title: 'Relocation / remote preference',
+    triggers: ['relocation details', 'remote work preference', 'hybrid or onsite', 'willing to relocate details'],
+    body: 'I am currently based in {location} and am open to discussing flexible or {role} work arrangements with {company}.',
+    enabled: true,
+  },
+  {
+    id: 'tpl-cover-letter',
+    title: 'Cover letter',
+    triggers: ['cover letter', 'covering letter', 'letter of interest', 'motivation letter'],
+    body: 'Dear Hiring Team at {company},\n\nI am writing to express my interest in the {role} position. As a {currentTitle} at {currentCompany} with {totalYearsExperience} years of experience in {topSkills}, I would welcome the opportunity to contribute to your team.\n\nPortfolio: {portfolio}\nLinkedIn: {linkedin}\n\nSincerely,\n{fullName}',
+    enabled: true,
+  },
+  {
+    id: 'tpl-additional',
+    title: 'Additional information',
+    triggers: ['additional information', 'anything else we should know', 'anything else', 'other comments', 'additional comments'],
+    body: 'Thank you for considering my application for {role} at {company}. You can review my work on GitHub ({github}) and portfolio ({portfolio}).',
+    enabled: true,
+  },
+];
+
 export const ProfileSchema = z.object({
   schemaVersion: z.number().int().default(CURRENT_SCHEMA_VERSION),
   personal: PersonalSchema.default(() => PersonalSchema.parse({})),
@@ -100,6 +181,7 @@ export const ProfileSchema = z.object({
   preferences: PreferencesSchema.default(() => PreferencesSchema.parse({})),
   demographic: DemographicSchema.default(() => DemographicSchema.parse({})),
   consent: ConsentSchema.default(() => ConsentSchema.parse({})),
+  answerTemplates: z.array(AnswerTemplateSchema).default(() => DEFAULT_ANSWER_TEMPLATES),
 });
 
 export const SavedAnswerSchema = z.object({
@@ -146,6 +228,7 @@ export type ProjectItem = z.infer<typeof ProjectItemSchema>;
 export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Demographic = z.infer<typeof DemographicSchema>;
 export type Consent = z.infer<typeof ConsentSchema>;
+export type AnswerTemplate = z.infer<typeof AnswerTemplateSchema>;
 export type Profile = z.infer<typeof ProfileSchema>;
 export type SavedAnswer = z.infer<typeof SavedAnswerSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -183,6 +266,12 @@ export function migrateProfileData(raw: unknown): unknown {
 
   if (version < 1) {
     obj.schemaVersion = 1;
+  }
+  if (version < 2) {
+    if (!Array.isArray(obj.answerTemplates)) {
+      obj.answerTemplates = DEFAULT_ANSWER_TEMPLATES;
+    }
+    obj.schemaVersion = 2;
   }
   return obj;
 }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Greenhouse-like Fixture (Hand-written Approximation)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+      .field { margin-bottom: 0.9rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input, select, textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <div id="grnhse_app">
+      <h1>Software Engineer — Greenhouse-like Fixture</h1>
+      <p><em>Note: Hand-written structural approximation of Greenhouse forms for local testing.</em></p>
+      <form id="application_form" action="https://boards.greenhouse.io/example/jobs/123" method="post">
+        <div class="field">
+          <label for="first_name">First Name *</label>
+          <input id="first_name" name="job_application[first_name]" type="text" required />
+        </div>
+        <div class="field">
+          <label for="last_name">Last Name *</label>
+          <input id="last_name" name="job_application[last_name]" type="text" required />
+        </div>
+        <div class="field">
+          <label for="email">Email *</label>
+          <input id="email" name="job_application[email]" type="email" required />
+        </div>
+        <div class="field">
+          <label for="phone">Phone</label>
+          <input id="phone" name="job_application[phone]" type="tel" />
+        </div>
+        <div class="field">
+          <label for="resume">Resume/CV *</label>
+          <input id="resume" name="job_application[resume]" type="file" />
+        </div>
+        <div class="field">
+          <label for="job_application_answers_attributes_0_text_value">LinkedIn Profile</label>
+          <input id="job_application_answers_attributes_0_text_value" name="job_application[answers_attributes][0][text_value]" type="url" />
+        </div>
+        <div class="field">
+          <label for="job_application_gender">Gender</label>
+          <select id="job_application_gender" name="job_application[gender]">
+            <option value="">Select...</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Decline to answer">Decline to answer</option>
+          </select>
+        </div>
+        <button id="submit_app" type="submit">Submit Application</button>
+      </form>
+    </div>
+    <script>
+      document.getElementById('application_form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        alert('Submitted (test)');
+      });
+    </script>
+  </body>
+</html>

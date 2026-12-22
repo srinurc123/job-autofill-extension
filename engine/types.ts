@@ -34,6 +34,7 @@ export type ProfileKey =
   | 'experience.location'
   | 'experience.startDate'
   | 'experience.endDate'
+  | 'experience.current'
   | 'experience.description'
   | 'education.school'
   | 'education.degree'
@@ -67,7 +68,8 @@ export type ProfileKey =
   | 'consent.agreeToTerms'
   | 'consent.agreeToPrivacy'
   | 'resume'
-  | 'savedAnswer';
+  | 'savedAnswer'
+  | 'answerTemplate';
 
 export type FieldKind =
   | 'text'
@@ -82,6 +84,8 @@ export type FieldKind =
   | 'radio'
   | 'checkbox'
   | 'file'
+  | 'custom-select'
+  | 'custom-combobox'
   | 'custom';
 
 export interface FieldOption {
@@ -122,6 +126,7 @@ export interface ClassificationResult {
 export type FillStatus =
   | 'filled'
   | 'low_confidence'
+  | 'template_filled'
   | 'skipped_existing'
   | 'unmatched'
   | 'unsupported';
@@ -138,6 +143,9 @@ export interface FieldResult {
   required: boolean;
   hasValidationError: boolean;
   element: HTMLElement;
+  groupLabel?: string;
+  templateTitle?: string;
+  trimmedToFit?: boolean;
 }
 
 export interface StepSummary {

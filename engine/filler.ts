@@ -1,10 +1,30 @@
 import type { Profile, SavedAnswer, Settings } from '../schemas/profile';
 import type { StoredResume } from '../storage/resume';
+import type { SiteAdapter } from './adapters/types';
 import { classifyField } from './classifier';
-import { detectDateFormat, formatDateForField } from './dateFormat';
+import { fillCustomControl } from './customControls';
+import {
+  fillDateInput,
+  detectSplitDatePart,
+  fillSplitDatePart,
+} from './dateFiller';
+import { computeEarliestStartDate } from './dateFormat';
+import {
+  setNativeCheckboxOrRadio,
+  setNativeInputValue,
+  setNativeSelectValue,
+} from './domSetters';
+import type { JobContext } from './jobContext';
 import { attachResumeToFileInput } from './fileUpload';
 import { matchOption } from './selectMatcher';
+import {
+  matchAnswerTemplate,
+  resolveTemplateBody,
+  trimToMaxLength,
+} from './templates';
 import type { FieldDescriptor, FieldResult, ProfileKey } from './types';
+
+export { setNativeInputValue };
 
 const MARKETING_RE = /\b(marketing|newsletter|promotional|updates|offers|subscribe)\b/i;
 
@@ -118,6 +138,8 @@ export function resolveProfileValue(
       return firstExp?.startDate ?? '';
     case 'experience.endDate':
       return firstExp?.current ? '' : (firstExp?.endDate ?? '');
+    case 'experience.current':
+      return firstExp?.current ? 'true' : '';
     case 'experience.description':
       return firstExp?.description ?? '';
     case 'education.school':
@@ -167,7 +189,10 @@ export function resolveProfileValue(
     case 'preferences.preferredWorkMode':
       return profile.preferences.preferredWorkMode;
     case 'preferences.earliestStartDate':
-      return profile.preferences.earliestStartDate;
+      return computeEarliestStartDate(
+        profile.preferences.earliestStartDate,
+        profile.preferences.noticePeriod,
+      );
     case 'preferences.howDidYouHear':
       return profile.preferences.howDidYouHear;
     case 'demographic.gender':
@@ -184,81 +209,9 @@ export function resolveProfileValue(
       return profile.consent.agreeToPrivacy ? 'true' : '';
     case 'resume':
       return '';
+    case 'answerTemplate':
+      return savedAnswerText ?? '';
   }
-}
-
-/**
- * Sets an input/textarea value using the native prototype setter so React/Vue/Angular
- * controlled components detect the change, then dispatches focus/input/change/blur.
- */
-export function setNativeInputValue(
-  el: HTMLInputElement | HTMLTextAreaElement,
-  value: string,
-): void {
-  const win = el.ownerDocument?.defaultView ?? window;
-  const isTextArea = el.tagName.toLowerCase() === 'textarea';
-  const proto = isTextArea
-    ? win.HTMLTextAreaElement.prototype
-    : win.HTMLInputElement.prototype;
-  const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
-  el.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-  try {
-    if (descriptor?.set) {
-      descriptor.set.call(el, value);
-    } else {
-      el.value = value;
-    }
-  } catch {
-    el.value = value;
-  }
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  el.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
-}
-
-function setNativeSelectValue(el: HTMLSelectElement, value: string): void {
-  const win = el.ownerDocument?.defaultView ?? window;
-  const descriptor = Object.getOwnPropertyDescriptor(
-    win.HTMLSelectElement.prototype,
-    'value',
-  );
-  el.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-  try {
-    if (descriptor?.set) {
-      descriptor.set.call(el, value);
-    } else {
-      el.value = value;
-    }
-  } catch {
-    el.value = value;
-  }
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  el.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
-}
-
-function setNativeCheckboxOrRadio(
-  el: HTMLInputElement,
-  checked: boolean,
-): void {
-  const win = el.ownerDocument?.defaultView ?? window;
-  const descriptor = Object.getOwnPropertyDescriptor(
-    win.HTMLInputElement.prototype,
-    'checked',
-  );
-  el.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-  try {
-    if (descriptor?.set) {
-      descriptor.set.call(el, checked);
-    } else {
-      el.checked = checked;
-    }
-  } catch {
-    el.checked = checked;
-  }
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  el.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
 }
 
 export interface FillContext {
@@ -267,34 +220,18 @@ export interface FillContext {
   savedAnswers: SavedAnswer[];
   resume: StoredResume | null;
   manuallyEdited: Set<HTMLElement>;
+  adapter?: SiteAdapter;
+  jobContext?: JobContext;
 }
 
-export function fillScannedFields(
+export async function fillScannedFields(
   fields: FieldDescriptor[],
   ctx: FillContext,
-): FieldResult[] {
+): Promise<FieldResult[]> {
   const results: FieldResult[] = [];
 
   for (const field of fields) {
     try {
-      // Custom controls (React-Select, MUI, etc.) are not filled in v1
-      if (field.kind === 'custom') {
-        results.push({
-          fieldId: field.id,
-          label: field.label || 'Custom control',
-          normalizedLabel: field.normalizedLabel,
-          kind: field.kind,
-          status: 'unsupported',
-          confidence: 0,
-          key: null,
-          reason: 'Custom control: please select manually',
-          required: field.required,
-          hasValidationError: field.hasValidationError,
-          element: field.element,
-        });
-        continue;
-      }
-
       // Never overwrite user-edited fields
       const isManuallyEdited =
         ctx.manuallyEdited.has(field.element) ||
@@ -317,7 +254,7 @@ export function fillScannedFields(
         continue;
       }
 
-      const classification = classifyField(
+      let classification = classifyField(
         {
           label: field.label,
           normalizedLabel: field.normalizedLabel,
@@ -331,7 +268,18 @@ export function fillScannedFields(
         ctx.savedAnswers,
       );
 
-      if (classification.blocked || !classification.key) {
+      if (!classification.blocked && classification.key !== 'savedAnswer' && ctx.adapter?.overrideField) {
+        const override = ctx.adapter.overrideField(field);
+        if (override) {
+          classification = {
+            key: override.key,
+            confidence: override.confidence,
+            reason: override.reason,
+          };
+        }
+      }
+
+      if (classification.blocked) {
         results.push({
           fieldId: field.id,
           label: field.label,
@@ -359,6 +307,67 @@ export function fillScannedFields(
           confidence: classification.confidence,
           key: classification.key,
           reason: 'Skipped: field already has a value',
+          required: field.required,
+          hasValidationError: field.hasValidationError,
+          element: field.element,
+        });
+        continue;
+      }
+
+      // Smart Answer Template fallback for open-ended textareas / long text inputs
+      const canUseTemplate =
+        (field.kind === 'textarea' || field.kind === 'text') &&
+        (!classification.key ||
+          (classification.key === 'coverLetter' && !ctx.profile.coverLetter.trim()));
+
+      if (canUseTemplate) {
+        const tplMatch = matchAnswerTemplate(
+          field.label,
+          ctx.profile.answerTemplates ?? [],
+        );
+        if (tplMatch) {
+          const resolved = resolveTemplateBody(
+            tplMatch.template.body,
+            ctx.profile,
+            ctx.jobContext,
+          );
+          const inputEl = field.element as HTMLInputElement | HTMLTextAreaElement;
+          const maxLen = inputEl.maxLength > 0 ? inputEl.maxLength : undefined;
+          const { text: finalText, trimmed } = trimToMaxLength(resolved, maxLen);
+          if (finalText) {
+            setNativeInputValue(inputEl, finalText);
+            results.push({
+              fieldId: field.id,
+              label: field.label,
+              normalizedLabel: field.normalizedLabel,
+              kind: field.kind,
+              status: 'template_filled',
+              confidence: tplMatch.confidence,
+              key: 'answerTemplate',
+              reason: trimmed
+                ? `${tplMatch.reason} (trimmed to fit ${maxLen} chars)`
+                : tplMatch.reason,
+              required: field.required,
+              hasValidationError: field.hasValidationError,
+              element: field.element,
+              templateTitle: tplMatch.template.title,
+              trimmedToFit: trimmed,
+            });
+            continue;
+          }
+        }
+      }
+
+      if (!classification.key) {
+        results.push({
+          fieldId: field.id,
+          label: field.label,
+          normalizedLabel: field.normalizedLabel,
+          kind: field.kind,
+          status: 'unmatched',
+          confidence: classification.confidence,
+          key: null,
+          reason: classification.reason,
           required: field.required,
           hasValidationError: field.hasValidationError,
           element: field.element,
@@ -476,7 +485,42 @@ export function fillScannedFields(
         continue;
       }
 
+      const isDateKey =
+        field.kind === 'date' ||
+        field.kind === 'month' ||
+        classification.key.endsWith('Date') ||
+        classification.key === 'personal.dateOfBirth';
+
+      const splitPart = isDateKey ? detectSplitDatePart(field) : null;
+
       if (!rawValue.trim()) {
+        // If current=true on experience and this is a text endDate expecting "Present", fill "Present"
+        if (
+          classification.key === 'experience.endDate' &&
+          ctx.profile.experience?.[0]?.current &&
+          field.kind === 'text' &&
+          /\bpresent\b/i.test(`${field.label} ${field.placeholder}`)
+        ) {
+          setNativeInputValue(
+            field.element as HTMLInputElement,
+            'Present',
+          );
+          results.push({
+            fieldId: field.id,
+            label: field.label,
+            normalizedLabel: field.normalizedLabel,
+            kind: field.kind,
+            status: 'filled',
+            confidence: classification.confidence,
+            key: classification.key,
+            reason: 'Filled "Present" for current role',
+            required: field.required,
+            hasValidationError: field.hasValidationError,
+            element: field.element,
+          });
+          continue;
+        }
+
         results.push({
           fieldId: field.id,
           label: field.label,
@@ -486,6 +530,54 @@ export function fillScannedFields(
           confidence: classification.confidence,
           key: classification.key,
           reason: `Matched ${classification.key}, but your profile value is empty`,
+          required: field.required,
+          hasValidationError: field.hasValidationError,
+          element: field.element,
+        });
+        continue;
+      }
+
+      // Split date controls (separate Month/Year/Day selects or inputs)
+      if (splitPart) {
+        const outcome = fillSplitDatePart(field, rawValue, splitPart);
+        results.push({
+          fieldId: field.id,
+          label: field.label,
+          normalizedLabel: field.normalizedLabel,
+          kind: field.kind,
+          status: outcome.status,
+          confidence: classification.confidence,
+          key: classification.key,
+          reason: outcome.reason,
+          required: field.required,
+          hasValidationError: field.hasValidationError,
+          element: field.element,
+        });
+        continue;
+      }
+
+      // Custom dropdown / combobox / pill group handling
+      if (
+        field.kind === 'custom-select' ||
+        field.kind === 'custom-combobox' ||
+        field.kind === 'custom'
+      ) {
+        const isLow =
+          classification.confidence < ctx.settings.confidenceThresholds.high;
+        const outcome = await fillCustomControl(field.element, rawValue, {
+          profileKey: classification.key,
+          isLowConfidence: isLow,
+          skillsList: ctx.profile.skills,
+        });
+        results.push({
+          fieldId: field.id,
+          label: field.label,
+          normalizedLabel: field.normalizedLabel,
+          kind: field.kind,
+          status: outcome.status,
+          confidence: classification.confidence,
+          key: classification.key,
+          reason: outcome.reason,
           required: field.required,
           hasValidationError: field.hasValidationError,
           element: field.element,
@@ -571,7 +663,49 @@ export function fillScannedFields(
         continue;
       }
 
-      // Text-like / textarea / date / url / tel / number formatting
+      // Date inputs (native, masked, calendar picker)
+      if (isDateKey && field.element.tagName.toLowerCase() === 'input') {
+        const isLow =
+          classification.confidence < ctx.settings.confidenceThresholds.high;
+        const pastOnly =
+          classification.key === 'personal.dateOfBirth' ||
+          classification.key === 'experience.startDate' ||
+          classification.key === 'education.startDate';
+        const startDate =
+          classification.key === 'experience.endDate'
+            ? ctx.profile.experience?.[0]?.startDate
+            : classification.key === 'education.endDate'
+              ? ctx.profile.education?.[0]?.startDate
+              : undefined;
+
+        const outcome = await fillDateInput(
+          field.element as HTMLInputElement,
+          rawValue,
+          {
+            label: field.label,
+            profileKey: classification.key,
+            pastOnly,
+            startDate,
+            isLowConfidence: isLow,
+          },
+        );
+        results.push({
+          fieldId: field.id,
+          label: field.label,
+          normalizedLabel: field.normalizedLabel,
+          kind: field.kind,
+          status: outcome.status,
+          confidence: classification.confidence,
+          key: classification.key,
+          reason: outcome.reason,
+          required: field.required,
+          hasValidationError: field.hasValidationError,
+          element: field.element,
+        });
+        continue;
+      }
+
+      // Text-like / textarea / url / tel / number formatting
       let formatted = rawValue;
       const inputEl = field.element as HTMLInputElement | HTMLTextAreaElement;
 
@@ -590,19 +724,6 @@ export function fillScannedFields(
         classification.key.startsWith('links.')
       ) {
         formatted = normalizeUrl(rawValue);
-      } else if (
-        field.kind === 'date' ||
-        field.kind === 'month' ||
-        classification.key.endsWith('Date') ||
-        classification.key === 'personal.dateOfBirth'
-      ) {
-        const fmt = detectDateFormat({
-          inputType: field.kind,
-          placeholder: field.placeholder,
-          pattern: (inputEl as HTMLInputElement).pattern,
-          label: field.label,
-        });
-        formatted = formatDateForField(rawValue, fmt);
       } else if (field.kind === 'number') {
         const num = rawValue.replace(/[^\d.]/g, '');
         if (num) formatted = num;

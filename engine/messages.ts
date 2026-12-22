@@ -21,6 +21,9 @@ export interface SerializedFieldResult {
   reason: string;
   required: boolean;
   hasValidationError: boolean;
+  groupLabel?: string;
+  templateTitle?: string;
+  trimmedToFit?: boolean;
 }
 
 export interface SerializedStepSummary {
@@ -43,4 +46,5 @@ export type ExtensionMessage =
   | { type: 'BG_GET_SESSION' }
   | { type: 'BG_GET_BUNDLE' }
   | { type: 'BG_SAVE_ANSWER'; questionPattern: string; answer: string }
-  | { type: 'BG_UPDATE_STEP'; step: number; summary?: SerializedStepSummary };
+  | { type: 'BG_UPDATE_STEP'; step: number; summary?: SerializedStepSummary }
+  | { type: 'BG_OPEN_OPTIONS' };

@@ -1,10 +1,14 @@
 import { browser } from 'wxt/browser';
+import { resolveSiteAdapter } from '../engine/adapters/registry';
 import {
   analyzeStepButtons,
   safeClickNextButton,
 } from '../engine/buttons';
+import { setNativeInputValue } from '../engine/domSetters';
 import { fillScannedFields } from '../engine/filler';
+import { extractJobContext, type JobContext } from '../engine/jobContext';
 import { buildLearnCandidateFromBlur } from '../engine/learner';
+import { fillRepeatingSections } from '../engine/repeaters';
 import type { LearnCandidate } from '../panel/FloatingPanel';
 import type {
   ExtensionMessage,
@@ -52,6 +56,7 @@ function toSerializedSummary(summary: StepSummary): SerializedStepSummary {
       reason: r.reason,
       required: r.required,
       hasValidationError: r.hasValidationError,
+      groupLabel: r.groupLabel,
     })),
   };
 }
@@ -64,7 +69,8 @@ function buildSummary(step: number, results: FieldResult[]): StepSummary {
 
   for (const r of results) {
     if (r.status === 'filled') filledCount++;
-    else if (r.status === 'low_confidence') lowConfidenceCount++;
+    else if (r.status === 'low_confidence' || r.status === 'template_filled')
+      lowConfidenceCount++;
     else if (r.status === 'skipped_existing') skippedCount++;
     else needsAttentionCount++;
   }
@@ -89,11 +95,13 @@ export default defineContentScript({
     const isTopFrame = window === window.top;
     const panel = new PanelController();
     const manuallyEdited = new Set<HTMLElement>();
+    let filledRepeaterBlocks = new WeakSet<HTMLElement>();
     let active = false;
     let currentStep = 1;
     let latestSummary: StepSummary | null = null;
     let currentBundle: BundleResponse | null = null;
     let learnCandidate: LearnCandidate | null = null;
+    let jobContextOverride: JobContext | null = null;
     const stepWatcher = new StepWatcher({
       onStepChanged: () => {
         if (!active) return;
@@ -130,9 +138,14 @@ export default defineContentScript({
       if (!isTopFrame || !latestSummary || !currentBundle?.settings.showPanel) {
         return;
       }
+      const adapter = resolveSiteAdapter(new URL(window.location.href), document);
       const btnAnalysis = analyzeStepButtons(document);
+      const activeJobCtx =
+        jobContextOverride ?? extractJobContext(document, window.location.href);
       panel.mount({
         summary: latestSummary,
+        adapterName: adapter.displayName,
+        jobContext: activeJobCtx,
         canContinue: Boolean(btnAnalysis.nextButton),
         isFinalStep: btnAnalysis.isFinalStep,
         isReviewOnlyStep: latestSummary.totalFields === 0,
@@ -164,6 +177,32 @@ export default defineContentScript({
           learnCandidate = null;
           renderPanel();
         },
+        onUpdateJobContext: (ctx) => {
+          jobContextOverride = ctx;
+          void runScanAndFill(currentStep);
+        },
+        onClearField: (res) => {
+          if (
+            res.element instanceof HTMLInputElement ||
+            res.element instanceof HTMLTextAreaElement ||
+            res.element.tagName.toLowerCase() === 'textarea' ||
+            res.element.tagName.toLowerCase() === 'input'
+          ) {
+            setNativeInputValue(
+              res.element as HTMLInputElement | HTMLTextAreaElement,
+              '',
+            );
+          }
+          manuallyEdited.add(res.element);
+          void runScanAndFill(currentStep);
+        },
+        onSkipField: (res) => {
+          manuallyEdited.add(res.element);
+          void runScanAndFill(currentStep);
+        },
+        onEditTemplate: () => {
+          void browser.runtime.sendMessage({ type: 'BG_OPEN_OPTIONS' });
+        },
       });
     }
 
@@ -174,15 +213,30 @@ export default defineContentScript({
       currentBundle = bundle;
 
       const t0 = performance.now();
-      const fields = scanFormFields(document);
-      const results = fillScannedFields(fields, {
+      const adapter = resolveSiteAdapter(new URL(window.location.href), document);
+      adapter.preScan?.(document);
+      const activeJobCtx =
+        jobContextOverride ?? extractJobContext(document, window.location.href);
+      const fillCtx = {
         profile: bundle.profile,
         settings: bundle.settings,
         savedAnswers: bundle.savedAnswers,
         resume: hydrateResume(bundle.resume),
         manuallyEdited,
-      });
-      debugLog(`Scanned & filled ${fields.length} fields in ${Math.round(performance.now() - t0)}ms`);
+        adapter,
+        jobContext: activeJobCtx,
+      };
+      const repeaterOut = await fillRepeatingSections(
+        fillCtx,
+        filledRepeaterBlocks,
+        document,
+      );
+      const fields = scanFormFields(document).filter(
+        (f) => !repeaterOut.handledElements.has(f.element),
+      );
+      const genericResults = await fillScannedFields(fields, fillCtx);
+      const results = [...repeaterOut.results, ...genericResults];
+      debugLog(`Scanned & filled ${results.length} fields in ${Math.round(performance.now() - t0)}ms`);
 
       const summary = buildSummary(stepNumber, results);
       latestSummary = summary;
@@ -215,6 +269,7 @@ export default defineContentScript({
     async function stopSession(): Promise<void> {
       active = false;
       learnCandidate = null;
+      filledRepeaterBlocks = new WeakSet<HTMLElement>();
       stepWatcher.stop();
       document.removeEventListener('input', handleTrustedInput, true);
       document.removeEventListener('change', handleTrustedInput, true);

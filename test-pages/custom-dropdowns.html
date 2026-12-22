@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Part 2: Custom Dropdowns Test Page</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
+      .field { margin-bottom: 1.25rem; position: relative; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem; }
+      .css-demo-control, .aria-btn { border: 1px solid #94a3b8; border-radius: 6px; padding: 0.5rem 0.75rem; background: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+      .css-demo-menu, .portal-listbox { position: absolute; left: 0; right: 0; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 2px; box-shadow: 0 6px 16px rgba(0,0,0,0.08); z-index: 30; max-height: 180px; overflow-y: auto; }
+      .css-demo-option, [role="option"] { padding: 0.45rem 0.75rem; cursor: pointer; }
+      .css-demo-option:hover, [role="option"]:hover { background: #eff6ff; }
+      .pill-group { display: flex; gap: 0.5rem; }
+      .pill-btn { padding: 0.45rem 1rem; border: 1px solid #94a3b8; border-radius: 999px; background: #fff; cursor: pointer; }
+      .pill-btn[aria-checked="true"] { background: #2563eb; color: #fff; border-color: #2563eb; }
+      .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+      .tag { background: #e0e7ff; color: #1e40af; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
+      input[type="text"] { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <h1>Part 2: Custom Dropdowns Test Page</h1>
+
+    <!-- 1. React-Select mimic -->
+    <div class="field">
+      <label id="rs-label">Country</label>
+      <div class="css-demo-container" id="rs-container">
+        <div class="css-demo-control" role="combobox" aria-labelledby="rs-label" aria-expanded="false" tabindex="0">
+          <span class="css-demo-singleValue">Select...</span>
+          <span>▾</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Portal ARIA listbox -->
+    <div class="field">
+      <label id="mode-label">Preferred Work Mode</label>
+      <button type="button" class="aria-btn" id="mode-btn" role="combobox" aria-labelledby="mode-label" aria-haspopup="listbox" aria-controls="mode-portal" aria-expanded="false">
+        Select...
+      </button>
+    </div>
+
+    <!-- 3. Async searchable combobox -->
+    <div class="field">
+      <label for="city-search">City (Async Searchable)</label>
+      <input id="city-search" type="text" role="combobox" aria-autocomplete="list" aria-controls="city-lb" placeholder="Type city..." />
+      <div id="city-lb" role="listbox" class="portal-listbox" style="display: none;"></div>
+    </div>
+
+    <!-- 4. Multi-select tag input -->
+    <div class="field">
+      <label for="skills-input">Technical Skills</label>
+      <div id="skills-wrapper" role="combobox" aria-multiselectable="true">
+        <input id="skills-input" type="text" placeholder="Type skill and press Enter" />
+      </div>
+      <div class="tags" id="skills-tags"></div>
+    </div>
+
+    <!-- 5. Yes/No pill toggle -->
+    <div class="field">
+      <label id="reloc-label">Are you willing to relocate?</label>
+      <div class="pill-group" role="radiogroup" aria-labelledby="reloc-label" id="reloc-pills">
+        <button type="button" class="pill-btn" role="radio" aria-checked="false">Yes</button>
+        <button type="button" class="pill-btn" role="radio" aria-checked="false">No</button>
+      </div>
+    </div>
+
+    <script>
+      // 1. React-Select mimic
+      const rsContainer = document.getElementById('rs-container');
+      const rsControl = rsContainer.querySelector('.css-demo-control');
+      const rsVal = rsContainer.querySelector('.css-demo-singleValue');
+      rsControl.addEventListener('click', () => {
+        const existing = rsContainer.querySelector('.css-demo-menu');
+        if (existing) { existing.remove(); return; }
+        const menu = document.createElement('div');
+        menu.className = 'css-demo-menu';
+        menu.setAttribute('role', 'listbox');
+        ['United States', 'India (+91)', 'United Kingdom', 'Canada'].forEach((item) => {
+          const opt = document.createElement('div');
+          opt.className = 'css-demo-option';
+          opt.setAttribute('role', 'option');
+          opt.textContent = item;
+          opt.addEventListener('click', (e) => {
+            e.stopPropagation();
+            rsVal.textContent = item;
+            menu.remove();
+          });
+          menu.appendChild(opt);
+        });
+        rsContainer.appendChild(menu);
+      });
+
+      // 2. Portal ARIA listbox
+      const modeBtn = document.getElementById('mode-btn');
+      modeBtn.addEventListener('click', () => {
+        const existing = document.getElementById('mode-portal');
+        if (existing) { existing.remove(); return; }
+        const lb = document.createElement('div');
+        lb.id = 'mode-portal';
+        lb.className = 'portal-listbox';
+        lb.setAttribute('role', 'listbox');
+        const rect = modeBtn.getBoundingClientRect();
+        lb.style.top = rect.bottom + window.scrollY + 'px';
+        lb.style.left = rect.left + 'px';
+        lb.style.width = rect.width + 'px';
+        ['Remote', 'Hybrid', 'On-site'].forEach((item) => {
+          const opt = document.createElement('div');
+          opt.setAttribute('role', 'option');
+          opt.textContent = item;
+          opt.addEventListener('click', () => {
+            modeBtn.textContent = item;
+            lb.remove();
+          });
+          lb.appendChild(opt);
+        });
+        document.body.appendChild(lb);
+      });
+
+      // 3. Async searchable combobox
+      const cityInput = document.getElementById('city-search');
+      const cityLb = document.getElementById('city-lb');
+      const allCities = ['Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi', 'New York', 'San Francisco', 'London'];
+      cityInput.addEventListener('input', () => {
+        const q = cityInput.value.toLowerCase();
+        setTimeout(() => {
+          cityLb.innerHTML = '';
+          const matches = allCities.filter((c) => c.toLowerCase().includes(q));
+          if (matches.length === 0) { cityLb.style.display = 'none'; return; }
+          cityLb.style.display = 'block';
+          matches.forEach((c) => {
+            const opt = document.createElement('div');
+            opt.setAttribute('role', 'option');
+            opt.textContent = c;
+            opt.addEventListener('click', () => {
+              cityInput.value = c;
+              cityLb.style.display = 'none';
+            });
+            cityLb.appendChild(opt);
+          });
+        }, 120);
+      });
+
+      // 4. Multi-select tags
+      const skillsInput = document.getElementById('skills-input');
+      const skillsTags = document.getElementById('skills-tags');
+      skillsInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && skillsInput.value.trim()) {
+          e.preventDefault();
+          const tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = skillsInput.value.trim();
+          skillsTags.appendChild(tag);
+          skillsInput.value = '';
+        }
+      });
+
+      // 5. Pill toggle
+      const pills = document.querySelectorAll('#reloc-pills .pill-btn');
+      pills.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pills.forEach((p) => p.setAttribute('aria-checked', 'false'));
+          btn.setAttribute('aria-checked', 'true');
+        });
+      });
+    </script>
+  </body>
+</html>

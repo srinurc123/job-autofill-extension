@@ -56,6 +56,13 @@ Then open:
 - `http://localhost:4000/stepper-spa.html` — 4-step JS-swapped SPA form
 - `http://localhost:4000/stepper-reload.html` — 3-step full-page-reload form
 - `http://localhost:4000/react-style-controlled.html` — React-style controlled inputs + conditional field
+- `http://localhost:4000/dates.html` — native date/month, masked `MM/YYYY`, split Month/Year selects, calendar popup, and "Present" checkbox
+- `http://localhost:4000/custom-dropdowns.html` — React-Select mimic, portal ARIA listbox, async searchable combobox, multi-select tags, and Yes/No pill toggle
+- `http://localhost:4000/repeating.html` — repeating Experience/Education sections with "Add another" and modal dialog entry
+- `http://localhost:4000/open-ended.html` — open-ended textareas with `maxlength` for Smart Answer Templates
+- `http://localhost:4000/fixtures/greenhouse-like.html` — Greenhouse structural approximation
+- `http://localhost:4000/fixtures/lever-like.html` — Lever structural approximation
+- `http://localhost:4000/fixtures/ashby-like.html` — Ashby structural approximation
 
 ---
 
@@ -75,22 +82,47 @@ Then open:
 
 ---
 
-## Known Limitations (v1)
+## Features & Behavior
 
-- **Custom dropdowns:** Non-native controls (`role="combobox"`, React-Select, MUI, Ant Design) are detected and flagged as **Manual** in v1 rather than filled automatically (`engine/customControls.ts` has the extension interface for v2).
-- **Repeating sections:** Experience and Education fill the first visible entry; additional "Add another" entries should be added manually.
+### Date Handling (`engine/dateFormat.ts`, `engine/dateFiller.ts`)
+- Detects format from `type="date"` (`YYYY-MM-DD`), `type="month"` (`YYYY-MM`), `placeholder`, `pattern`, `maxlength`, `aria-label`, `data-*` attributes, and context (`MM/YYYY` for experience/education, full date for DOB/earliest start).
+- Falls back to simulated character-by-character typing for masked inputs (`react-input-mask`, `imask`, etc.) and retries digits-only if needed.
+- Supports split Month/Year/Day `<select>` or `<input>` groups, `"I currently work here"` / `"Present"` checkboxes, and relative earliest-start dates computed from `noticePeriod`.
+- **Limits:** Calendar-only picker widgets that reject typed input are closed with `Escape` and flagged (`date picker: please select manually`) with the desired date shown in the panel rather than blindly clicking across calendar months.
+
+### Custom Dropdowns (`engine/customControls.ts`)
+- Supports **React-Select** (`[class*="-control"]`, `[class*="-menu"]`), **ARIA combobox/listbox** (including portals at `<body>`), **MUI Select/Autocomplete**, **Ant Design Select** (`.ant-select`), **Headless UI / Radix**, **Select2 / Choices.js**, **async searchable comboboxes**, **multi-select skill tags** (up to 10 skills, marked yellow), and **Yes/No pill toggle groups**.
+- **Limits:** Custom widgets that use non-standard markup without ARIA roles or fail read-back verification are closed with `Escape` and flagged for manual selection.
+
+### Repeating Sections (`engine/repeaters.ts`)
+- Detects **Work Experience** and **Education** sections and clicks scoped `"Add another"` / `"+ Add"` buttons (never Delete/Remove or Submit-like buttons) to fill up to **6 entries** from your profile.
+- Supports modal/dialog entry forms (clicking `"Save"`/`"Add"` only inside `[role="dialog"]` / `[aria-modal="true"]` when not submit-like).
+- Panel groups results by entry (e.g., `Experience 1: Acme Corp`).
+
+### Site Adapters (`engine/adapters/`)
+- Built-in adapters for **Greenhouse**, **Lever**, **Ashby**, and a **Generic** fallback. The active mode is shown in the floating panel header.
+- **How to add a new adapter:** Create `engine/adapters/<site>.ts` implementing `SiteAdapter` (`id`, `displayName`, `matches(url, doc)`, optional `overrideField(field)`, `getSubmitButton(doc)`), then register it in `REGISTERED_ADAPTERS` inside `engine/adapters/registry.ts`. Adapters only add field hints and never bypass `isSubmitLike()`.
+
+### Smart Answer Templates (`engine/templates.ts`, `engine/jobContext.ts`)
+- **No AI is used:** Open-ended questions (*"Tell us about yourself"*, *"Why do you want to work here?"*, etc.) are filled locally from your editable templates + profile placeholders (`{fullName}`, `{topSkills}`, `{company}`, `{role}`, etc.), trimmed at sentence boundaries to fit `maxlength`, and marked **yellow (`REVIEW THIS`)** with **Edit template**, **Skip this field**, and **Clear** buttons.
+- Company and role are detected locally from JSON-LD `JobPosting`, `og:site_name`, `document.title`, `h1`, and ATS URLs, and can be edited in the panel (stored in session only).
+
+---
+
+## Known Limitations
+
+- **Complex date-picker calendars:** Calendar widgets that do not accept typed text require manual selection.
+- **Non-ARIA custom widgets:** Heavily obfuscated dropdowns without ARIA roles or recognizable classes fall back to **Manual**.
 - **Cross-origin iframes:** Cross-origin iframes run their own content script instance (`allFrames: true`), while the floating panel renders only in the top frame.
-- **Site-specific quirks:** Complex proprietary portals like Workday or LinkedIn Easy Apply are not specially adapted in v1.
+- **Site-specific quirks:** Proprietary portals like Workday or LinkedIn Easy Apply are not specially adapted yet.
 - **Developer mode banner:** Loading an unpacked extension shows Chrome's standard developer-mode notice.
 
 ---
 
 ## Roadmap
 
-- Custom dropdown adapters (React-Select, MUI, Ant Design, Headless UI)
-- Per-ATS adapters for Greenhouse, Lever, Ashby, and Workday
-- Multi-entry repeating section automation (multiple jobs/degrees)
-- Optional user-configured local/BYOK AI answer drafting
+- Per-ATS adapters for Workday, iCIMS, and SmartRecruiters
+- Optional on-device AI drafting via Chrome's built-in Prompt API (not implemented in this version)
 
 ---
 

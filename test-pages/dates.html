@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Date Handling Test Page</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
+      fieldset { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+      legend { font-weight: 600; padding: 0 0.5rem; }
+      .field { margin-bottom: 0.9rem; position: relative; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input, select { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+      input[type="checkbox"] { width: auto; }
+      .flatpickr-calendar { display: none; position: absolute; top: 100%; left: 0; background: #fff; border: 1px solid #94a3b8; padding: 0.75rem; border-radius: 6px; z-index: 20; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+      .flatpickr-calendar.open { display: block; }
+      .state { font-family: monospace; font-size: 0.8rem; background: #f1f5f9; padding: 0.5rem; border-radius: 6px; margin-top: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Part 1: Date Handling Test Page</h1>
+    <form id="date-form">
+      <fieldset>
+        <legend>Native & Formatted Inputs</legend>
+        <div class="row">
+          <div class="field">
+            <label for="dob">Date of Birth</label>
+            <input id="dob" name="dob" type="date" />
+          </div>
+          <div class="field">
+            <label for="earliest">Earliest Start Date</label>
+            <input id="earliest" name="earliestStartDate" type="text" placeholder="DD/MM/YYYY" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="nativeMonth">Experience Start Date</label>
+            <input id="nativeMonth" name="expStartMonth" type="month" />
+          </div>
+          <div class="field">
+            <label for="maskedMonth">Employment Start Date (Masked MM/YYYY)</label>
+            <input id="maskedMonth" name="maskedStart" type="text" placeholder="MM/YYYY" maxlength="7" />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Work Experience (Split Selects & Present)</legend>
+        <div class="row">
+          <div class="field">
+            <label for="splitMonth">Start Date Month</label>
+            <select id="splitMonth" name="startMonth">
+              <option value="">Month</option>
+              <option value="01">January</option>
+              <option value="02">February</option>
+              <option value="03">March</option>
+              <option value="04">April</option>
+              <option value="05">May</option>
+              <option value="06">June</option>
+              <option value="07">July</option>
+              <option value="08">August</option>
+              <option value="09">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="splitYear">Start Date Year</label>
+            <select id="splitYear" name="startYear">
+              <option value="">Year</option>
+              <option value="2020">2020</option>
+              <option value="2021">2021</option>
+              <option value="2022">2022</option>
+              <option value="2023">2023</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="currWork" name="currentlyWorkHere" /> I currently work here</label>
+        </div>
+        <div class="field">
+          <label for="endDate">Employment End Date</label>
+          <input id="endDate" name="endDate" type="text" placeholder="MM/YYYY or Present" />
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Controlled & Calendar Popup Inputs</legend>
+        <div class="field">
+          <label for="ctrlGrad">Graduation Date (Controlled MMM YYYY)</label>
+          <input id="ctrlGrad" name="gradDate" type="text" placeholder="MMM YYYY" />
+          <div class="state" id="ctrl-state">Controlled state: ""</div>
+        </div>
+        <div class="field">
+          <label for="calInput">Available Start Date (Calendar Popup)</label>
+          <input id="calInput" name="availableDate" type="text" placeholder="YYYY-MM-DD" />
+          <div class="flatpickr-calendar" id="cal-popup" role="dialog">
+            <div role="grid">Calendar widget (accepts typed YYYY-MM-DD)</div>
+          </div>
+        </div>
+      </fieldset>
+    </form>
+
+    <script>
+      // Hand-written MM/YYYY mask that rejects direct bulk set
+      const masked = document.getElementById('maskedMonth');
+      let lastLen = 0;
+      masked.addEventListener('input', (e) => {
+        const val = masked.value;
+        if (val.length - lastLen > 2 && !e.data) {
+          masked.value = '';
+          lastLen = 0;
+          return;
+        }
+        const digits = val.replace(/\D/g, '').slice(0, 6);
+        masked.value = digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
+        lastLen = masked.value.length;
+      });
+
+      // Controlled input
+      const ctrl = document.getElementById('ctrlGrad');
+      const ctrlState = document.getElementById('ctrl-state');
+      ctrl.addEventListener('input', (e) => {
+        ctrlState.textContent = 'Controlled state: ' + JSON.stringify(e.target.value);
+      });
+
+      // Disable endDate when "I currently work here" is checked
+      const curr = document.getElementById('currWork');
+      const endDate = document.getElementById('endDate');
+      curr.addEventListener('change', () => {
+        endDate.disabled = curr.checked;
+        if (curr.checked) endDate.value = '';
+      });
+
+      // Simple calendar popup on focus
+      const cal = document.getElementById('calInput');
+      const popup = document.getElementById('cal-popup');
+      cal.addEventListener('focus', () => popup.classList.add('open'));
+      cal.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') popup.classList.remove('open');
+      });
+      cal.addEventListener('blur', () => setTimeout(() => popup.classList.remove('open'), 150));
+    </script>
+  </body>
+</html>

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import type { JobContext } from '../engine/jobContext';
 import type { FieldResult, FillStatus, StepSummary } from '../engine/types';
 
 export interface LearnCandidate {
@@ -9,6 +10,8 @@ export interface LearnCandidate {
 
 export interface FloatingPanelProps {
   summary: StepSummary;
+  adapterName?: string;
+  jobContext?: JobContext;
   canContinue: boolean;
   isFinalStep: boolean;
   isReviewOnlyStep: boolean;
@@ -18,6 +21,10 @@ export interface FloatingPanelProps {
   onStop: () => void;
   onSaveLearnedAnswer: (candidate: LearnCandidate) => void;
   onDismissLearn: () => void;
+  onUpdateJobContext?: (ctx: JobContext) => void;
+  onClearField?: (res: FieldResult) => void;
+  onSkipField?: (res: FieldResult) => void;
+  onEditTemplate?: () => void;
 }
 
 const STATUS_META: Record<
@@ -33,6 +40,11 @@ const STATUS_META: Record<
     badge: 'bg-amber-100 text-amber-800 border-amber-200',
     icon: '?',
     text: 'Check',
+  },
+  template_filled: {
+    badge: 'bg-amber-100 text-amber-900 border-amber-300',
+    icon: '✎',
+    text: 'REVIEW THIS',
   },
   unmatched: {
     badge: 'bg-red-100 text-red-800 border-red-200',
@@ -53,6 +65,8 @@ const STATUS_META: Record<
 
 export function FloatingPanel({
   summary,
+  adapterName,
+  jobContext,
   canContinue,
   isFinalStep,
   isReviewOnlyStep,
@@ -62,10 +76,17 @@ export function FloatingPanel({
   onStop,
   onSaveLearnedAnswer,
   onDismissLearn,
+  onUpdateJobContext,
+  onClearField,
+  onSkipField,
+  onEditTemplate,
 }: FloatingPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [pos, setPos] = useState({ x: 20, y: 20 });
   const [confirmRequiredWarning, setConfirmRequiredWarning] = useState(false);
+  const [editingJobCtx, setEditingJobCtx] = useState(false);
+  const [draftCompany, setDraftCompany] = useState(jobContext?.company ?? '');
+  const [draftRole, setDraftRole] = useState(jobContext?.role ?? '');
   const dragOrigin = useRef<{
     startX: number;
     startY: number;
@@ -144,6 +165,11 @@ export function FloatingPanel({
           <span className="px-1.5 py-0.5 rounded bg-blue-600 text-[10px] font-semibold">
             Step {summary.step}
           </span>
+          {adapterName && (
+            <span className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 text-[10px]">
+              {adapterName} mode
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -187,6 +213,80 @@ export function FloatingPanel({
               <div className="text-[10px] text-red-700">Needs you</div>
             </div>
           </div>
+
+          {/* Detected Job Context */}
+          {jobContext && (
+            <div className="rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5 space-y-1">
+              {!editingJobCtx ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="truncate text-[11px] text-slate-700">
+                    <span className="font-medium">Job:</span>{' '}
+                    {jobContext.role || 'Unknown role'} @{' '}
+                    {jobContext.company || 'Unknown company'}
+                  </div>
+                  {onUpdateJobContext && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftCompany(jobContext.company ?? '');
+                        setDraftRole(jobContext.role ?? '');
+                        setEditingJobCtx(true);
+                      }}
+                      className="text-[10px] text-blue-600 hover:underline shrink-0 cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    placeholder="Company name"
+                    value={draftCompany}
+                    onChange={(e) => setDraftCompany(e.target.value)}
+                    className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Job title / role"
+                    value={draftRole}
+                    onChange={(e) => setDraftRole(e.target.value)}
+                    className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded bg-white"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingJobCtx(false);
+                        onUpdateJobContext?.({
+                          company: draftCompany.trim() || undefined,
+                          role: draftRole.trim() || undefined,
+                          confidence: 1,
+                        });
+                      }}
+                      className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] cursor-pointer"
+                    >
+                      Apply
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingJobCtx(false)}
+                      className="px-2 py-0.5 rounded border border-slate-300 text-[10px] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {summary.results.some((r) => r.status === 'template_filled') && (
+            <div className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-900">
+              Template-based drafts (no AI) — review before submitting.
+            </div>
+          )}
 
           {isReviewOnlyStep && (
             <div className="rounded-md bg-blue-50 border border-blue-200 px-2.5 py-2 text-blue-900">
@@ -269,30 +369,72 @@ export function FloatingPanel({
               summary.results.map((r) => {
                 const meta = STATUS_META[r.status];
                 return (
-                  <button
+                  <div
                     key={r.fieldId}
-                    type="button"
-                    title={r.reason}
-                    onClick={() => scrollToField(r)}
-                    className="w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer"
+                    className="px-2.5 py-1.5 hover:bg-slate-50 space-y-1"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium text-slate-800 truncate">
-                        {r.label || '(unlabeled field)'}
-                        {r.required && (
-                          <span className="text-red-600 ml-0.5">*</span>
+                    <button
+                      type="button"
+                      title={r.reason}
+                      onClick={() => scrollToField(r)}
+                      className="w-full text-left flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1">
+                        {r.groupLabel && (
+                          <div className="text-[10px] font-semibold text-blue-700 truncate">
+                            {r.groupLabel}
+                          </div>
+                        )}
+                        <div className="font-medium text-slate-800 truncate">
+                          {r.label || '(unlabeled field)'}
+                          {r.required && (
+                            <span className="text-red-600 ml-0.5">*</span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {r.templateTitle
+                            ? `Template: ${r.templateTitle}`
+                            : r.reason}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-medium ${meta.badge}`}
+                      >
+                        {meta.icon} {meta.text}
+                      </span>
+                    </button>
+                    {r.status === 'template_filled' && (
+                      <div className="flex items-center gap-2 pt-0.5">
+                        {onEditTemplate && (
+                          <button
+                            type="button"
+                            onClick={onEditTemplate}
+                            className="text-[10px] text-blue-600 hover:underline cursor-pointer"
+                          >
+                            Edit template
+                          </button>
+                        )}
+                        {onSkipField && (
+                          <button
+                            type="button"
+                            onClick={() => onSkipField(r)}
+                            className="text-[10px] text-slate-600 hover:underline cursor-pointer"
+                          >
+                            Skip this field
+                          </button>
+                        )}
+                        {onClearField && (
+                          <button
+                            type="button"
+                            onClick={() => onClearField(r)}
+                            className="text-[10px] text-red-600 hover:underline cursor-pointer"
+                          >
+                            Clear
+                          </button>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate">
-                        {r.reason}
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-medium ${meta.badge}`}
-                    >
-                      {meta.icon} {meta.text}
-                    </span>
-                  </button>
+                    )}
+                  </div>
                 );
               })
             )}

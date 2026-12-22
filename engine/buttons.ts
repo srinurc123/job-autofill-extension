@@ -75,6 +75,24 @@ export function isSubmitLike(el: HTMLElement): boolean {
   return isSubmitLikeText({ text, ariaLabel, type });
 }
 
+/**
+ * Guard for scoped non-navigation clicks (dropdown openers/options, pill toggles, "Add another" buttons).
+ * Blocks any element with submit-like text or type="submit".
+ */
+export function isSubmitLikeTarget(el: HTMLElement): boolean {
+  const type = el.getAttribute('type')?.toLowerCase() ?? '';
+  if (type === 'submit') return true;
+  const text =
+    el.tagName.toLowerCase() === 'input'
+      ? (el as HTMLInputElement).value
+      : (el.textContent ?? '');
+  const combined = normalizeLabel(`${text} ${el.getAttribute('aria-label') ?? ''}`);
+  if (!combined) return false;
+  return SUBMIT_LIKE_PHRASES.some(
+    (phrase) => combined === phrase || ` ${combined} `.includes(` ${phrase} `),
+  );
+}
+
 function isNextLike(el: HTMLElement): boolean {
   if (isSubmitLike(el)) return false;
   const text =

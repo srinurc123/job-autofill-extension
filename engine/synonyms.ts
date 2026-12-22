@@ -191,6 +191,11 @@ export const SYNONYM_RULES: SynonymRule[] = [
     contains: ['employment end'],
   },
   {
+    key: 'experience.current',
+    exact: ['i currently work here', 'currently working here', 'currently work here', 'current position'],
+    contains: ['currently work here', 'currently working here', 'i currently'],
+  },
+  {
     key: 'experience.description',
     exact: ['responsibilities', 'job description', 'role description'],
     contains: ['responsibilities', 'job description'],

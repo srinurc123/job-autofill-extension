@@ -22,6 +22,10 @@ const STATUS_STYLES: Record<
     outline: '2px solid #d97706',
     backgroundColor: 'rgba(217, 119, 6, 0.08)',
   },
+  template_filled: {
+    outline: '2px solid #d97706',
+    backgroundColor: 'rgba(217, 119, 6, 0.10)',
+  },
   unmatched: {
     outline: '2px solid #dc2626',
     backgroundColor: 'rgba(220, 38, 38, 0.06)',

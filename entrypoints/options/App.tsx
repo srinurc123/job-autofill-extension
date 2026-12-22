@@ -10,6 +10,7 @@ import {
 } from '../../components/FormPrimitives';
 import {
   CURRENT_SCHEMA_VERSION,
+  DEFAULT_ANSWER_TEMPLATES,
   ExportBundleSchema,
   type Profile,
   ProfileSchema,
@@ -20,6 +21,10 @@ import {
   createEmptyProfile,
   migrateProfileData,
 } from '../../schemas/profile';
+import {
+  TEMPLATE_PLACEHOLDERS,
+  resolveTemplateBody,
+} from '../../engine/templates';
 import {
   clearSavedAnswers,
   deleteSavedAnswer,
@@ -46,6 +51,7 @@ type TabId =
   | 'demographic'
   | 'resume'
   | 'answers'
+  | 'templates'
   | 'settings'
   | 'data';
 
@@ -60,6 +66,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'demographic', label: 'Demographic & Consent' },
   { id: 'resume', label: 'Resume' },
   { id: 'answers', label: 'Saved Answers' },
+  { id: 'templates', label: 'Answer Templates' },
   { id: 'settings', label: 'Settings' },
   { id: 'data', label: 'Import / Export' },
 ];
@@ -1767,6 +1774,177 @@ export function App() {
                   ))}
                 </div>
               )}
+            </SectionCard>
+          )}
+
+          {activeTab === 'templates' && (
+            <SectionCard
+              title="Smart Answer Templates (No AI)"
+              description="Drafts for open-ended questions built locally from your profile + placeholders. Filled as yellow (REVIEW THIS) so you always review before submitting."
+            >
+              <div className="rounded-md bg-slate-50 border border-slate-200 p-3 space-y-2">
+                <div className="text-xs font-semibold text-slate-700">
+                  Placeholder Cheat Sheet
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TEMPLATE_PLACEHOLDERS.map((ph) => (
+                    <span
+                      key={ph.token}
+                      title={ph.description}
+                      className="text-[11px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-700"
+                    >
+                      {ph.token}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() =>
+                    updateProfile((p) => ({
+                      ...p,
+                      answerTemplates: [
+                        ...(p.answerTemplates ?? []),
+                        {
+                          id: crypto.randomUUID(),
+                          title: 'New Template',
+                          triggers: ['custom question'],
+                          body: 'Hello, I am {fullName}.',
+                          enabled: true,
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  + Add Template
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    updateProfile((p) => ({
+                      ...p,
+                      answerTemplates: DEFAULT_ANSWER_TEMPLATES,
+                    }))
+                  }
+                >
+                  Reset to Defaults
+                </Button>
+              </div>
+
+              <div className="space-y-4">
+                {(profile.answerTemplates ?? []).map((tpl) => {
+                  const preview = resolveTemplateBody(tpl.body, profile, {
+                    company: 'Acme Corp',
+                    role: 'Software Engineer',
+                    confidence: 1,
+                  });
+                  return (
+                    <div
+                      key={tpl.id}
+                      className="border border-slate-200 rounded-md p-4 space-y-3 bg-slate-50/50"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={tpl.enabled}
+                            aria-label={`Enable ${tpl.title}`}
+                            onChange={(e) =>
+                              updateProfile((p) => ({
+                                ...p,
+                                answerTemplates: (p.answerTemplates ?? []).map((t) =>
+                                  t.id === tpl.id
+                                    ? { ...t, enabled: e.target.checked }
+                                    : t,
+                                ),
+                              }))
+                            }
+                          />
+                          <TextInput
+                            value={tpl.title}
+                            onChange={(e) =>
+                              updateProfile((p) => ({
+                                ...p,
+                                answerTemplates: (p.answerTemplates ?? []).map((t) =>
+                                  t.id === tpl.id
+                                    ? { ...t, title: e.target.value }
+                                    : t,
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() =>
+                            updateProfile((p) => ({
+                              ...p,
+                              answerTemplates: (p.answerTemplates ?? []).filter(
+                                (t) => t.id !== tpl.id,
+                              ),
+                            }))
+                          }
+                        >
+                          Delete
+                        </Button>
+                      </div>
+
+                      <FormField label="Trigger Phrases (comma-separated)">
+                        <TextInput
+                          value={tpl.triggers.join(', ')}
+                          onChange={(e) =>
+                            updateProfile((p) => ({
+                              ...p,
+                              answerTemplates: (p.answerTemplates ?? []).map((t) =>
+                                t.id === tpl.id
+                                  ? {
+                                      ...t,
+                                      triggers: e.target.value
+                                        .split(',')
+                                        .map((s) => s.trim())
+                                        .filter(Boolean),
+                                    }
+                                  : t,
+                              ),
+                            }))
+                          }
+                        />
+                      </FormField>
+
+                      <FormField
+                        label={`Template Body (${tpl.body.length} chars)`}
+                      >
+                        <TextArea
+                          rows={3}
+                          value={tpl.body}
+                          onChange={(e) =>
+                            updateProfile((p) => ({
+                              ...p,
+                              answerTemplates: (p.answerTemplates ?? []).map((t) =>
+                                t.id === tpl.id
+                                  ? { ...t, body: e.target.value }
+                                  : t,
+                              ),
+                            }))
+                          }
+                        />
+                      </FormField>
+
+                      <div className="rounded bg-white border border-slate-200 p-2.5 text-xs text-slate-700 space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                          <span>Live Preview (sample job: Software Engineer @ Acme Corp)</span>
+                          <span>{preview.length} chars</span>
+                        </div>
+                        <p className="whitespace-pre-wrap">{preview}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </SectionCard>
           )}
 

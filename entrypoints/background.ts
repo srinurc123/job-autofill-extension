@@ -147,6 +147,10 @@ export default defineBackground(() => {
           })();
         }
 
+        case 'BG_OPEN_OPTIONS': {
+          return browser.runtime.openOptionsPage().then(() => ({ ok: true }));
+        }
+
         default:
           return undefined;
       }

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ashby-like Fixture (Hand-written Approximation)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+      .field { margin-bottom: 0.9rem; }
+      label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+      input { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 6px; }
+      .pill-group { display: flex; gap: 0.5rem; }
+      .pill-group button { padding: 0.45rem 1rem; border: 1px solid #94a3b8; border-radius: 999px; background: #fff; cursor: pointer; }
+      .pill-group button[aria-checked="true"] { background: #2563eb; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <h1>Backend Engineer — Ashby-like Fixture</h1>
+    <p><em>Note: Hand-written structural approximation of Ashby forms for local testing.</em></p>
+    <form>
+      <div class="field">
+        <label for="_systemfield_name">Name *</label>
+        <input id="_systemfield_name" name="_systemfield_name" type="text" required />
+      </div>
+      <div class="field">
+        <label for="_systemfield_email">Email *</label>
+        <input id="_systemfield_email" name="_systemfield_email" type="email" required />
+      </div>
+      <div class="field">
+        <label for="_systemfield_phone">Phone</label>
+        <input id="_systemfield_phone" name="_systemfield_phone" type="tel" />
+      </div>
+      <div class="field">
+        <label for="_systemfield_resume">Resume</label>
+        <input id="_systemfield_resume" name="_systemfield_resume" type="file" />
+      </div>
+      <div class="field">
+        <label id="sponsorship-lbl">Will you require visa sponsorship?</label>
+        <div class="pill-group" role="radiogroup" aria-labelledby="sponsorship-lbl">
+          <button type="button" role="radio" aria-checked="false">Yes</button>
+          <button type="button" role="radio" aria-checked="false">No</button>
+        </div>
+      </div>
+      <button type="submit">Submit Application</button>
+    </form>
+    <script>
+      document.querySelectorAll('.pill-group button').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('.pill-group button').forEach((x) => x.setAttribute('aria-checked', 'false'));
+          b.setAttribute('aria-checked', 'true');
+        });
+      });
+    </script>
+  </body>
+</html>

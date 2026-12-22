@@ -1,3 +1,4 @@
+import { detectCustomControl } from './customControls';
 import {
   findSectionHeading,
   normalizeLabel,
@@ -54,7 +55,9 @@ export function isElementVisible(el: HTMLElement): boolean {
   if (style.display === 'none' || style.visibility === 'hidden') return false;
 
   const rect = el.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return false;
+  const hasLayoutEngine =
+    (el.ownerDocument?.documentElement?.getBoundingClientRect().width ?? 0) > 0;
+  if (hasLayoutEngine && rect.width === 0 && rect.height === 0) return false;
 
   // Check ancestor display:none
   let parent = el.parentElement;
@@ -109,8 +112,15 @@ function getFieldKind(el: HTMLElement): FieldKind {
     }
   }
   const role = el.getAttribute('role');
-  if (role === 'combobox' || role === 'listbox' || role === 'radiogroup') {
-    return 'custom';
+  if (role === 'combobox') return 'custom-combobox';
+  if (
+    role === 'listbox' ||
+    role === 'radiogroup' ||
+    role === 'group' ||
+    el.getAttribute('aria-haspopup') === 'listbox' ||
+    detectCustomControl(el) !== null
+  ) {
+    return 'custom-select';
   }
   return 'custom';
 }
@@ -153,8 +163,9 @@ export function scanFormFields(
 
   for (const root of roots) {
     const elements = root.querySelectorAll<HTMLElement>(
-      'input, textarea, select, [role="combobox"], [role="listbox"], [role="radiogroup"]',
+      'input, textarea, select, [role="combobox"], [role="listbox"], [role="radiogroup"], [aria-haspopup="listbox"], .ant-select, .select2-selection, .choices',
     );
+    const handledCustomContainers = new Set<HTMLElement>();
 
     for (const el of elements) {
       if (el.closest('#job-autofill-panel-host')) continue;
@@ -174,9 +185,13 @@ export function scanFormFields(
           const name = inputEl.name;
           let groupInputs: HTMLInputElement[] = [inputEl];
           if (name) {
+            const escName =
+              typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                ? CSS.escape(name)
+                : name.replace(/([^\w-])/g, '\\$1');
             groupInputs = Array.from(
               root.querySelectorAll<HTMLInputElement>(
-                `input[type="radio"][name="${CSS.escape(name)}"]`,
+                `input[type="radio"][name="${escName}"]`,
               ),
             ).filter((r) => isInteractiveControl(r) && isElementVisible(r));
           } else {
@@ -235,6 +250,20 @@ export function scanFormFields(
         continue;
       }
 
+      // Avoid double-scanning inner <input> inside an already-scanned custom control container (.ant-select, .choices, etc.)
+      const customParent = el.closest<HTMLElement>('.ant-select, .choices, [class*="-container"]');
+      if (customParent && customParent !== el && handledCustomContainers.has(customParent)) {
+        continue;
+      }
+      if (
+        el.classList.contains('ant-select') ||
+        el.classList.contains('choices') ||
+        el.getAttribute('role') === 'combobox' ||
+        el.getAttribute('aria-haspopup') === 'listbox'
+      ) {
+        handledCustomContainers.add(el);
+      }
+
       const kind = getFieldKind(el);
       const label = resolveFieldLabel(el, root);
       const options: FieldOption[] =
@@ -246,7 +275,7 @@ export function scanFormFields(
           : [];
 
       let currentValue = '';
-      if (tag === 'input') {
+      if (tag === 'input' && kind !== 'custom-combobox' && kind !== 'custom-select') {
         const inp = el as HTMLInputElement;
         currentValue =
           inp.type === 'checkbox' ? (inp.checked ? 'true' : '') : inp.value;
@@ -257,6 +286,9 @@ export function scanFormFields(
         const selectedOpt = sel.options[sel.selectedIndex];
         // Treat placeholder option (empty value) as unfilled
         currentValue = sel.value ? (selectedOpt?.textContent?.trim() ?? sel.value) : '';
+      } else {
+        const adapter = detectCustomControl(el);
+        currentValue = adapter?.getCurrentValue?.(el) ?? '';
       }
 
       descriptors.push({
